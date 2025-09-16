@@ -1,108 +1,113 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import axios from "axios";
 import "./App.css";
 
 function App() {
+  const [title, setTitle] = useState("");
+  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState("");
+  const [date, setDate] = useState("");
   const [expenses, setExpenses] = useState([]);
-  const [form, setForm] = useState({
-    title: "",
-    amount: "",
-    category: "",
-    date: "",
-  });
-
-  // Fetch all expenses
-  const fetchExpenses = async () => {
-    try {
-      const res = await fetch("http://localhost:5000/api/expenses");
-      const data = await res.json();
-      setExpenses(data);
-    } catch (err) {
-      console.error("Error fetching expenses:", err);
-    }
-  };
+  const [summary, setSummary] = useState([]);
 
   useEffect(() => {
     fetchExpenses();
+    fetchSummary();
   }, []);
 
-  // Add new expense
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const fetchExpenses = async () => {
     try {
-      await fetch("http://localhost:5000/api/expenses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      setForm({ title: "", amount: "", category: "", date: "" });
-      fetchExpenses();
+      const res = await axios.get("http://localhost:5000/api/expenses");
+      setExpenses(res.data);
     } catch (err) {
-      console.error("Error adding expense:", err);
+      console.error(err);
     }
   };
 
-  // Delete expense
+  const fetchSummary = async () => {
+    try {
+      const res = await axios.get("http://localhost:5000/api/expenses/summary");
+      setSummary(res.data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const addExpense = async (e) => {
+    e.preventDefault();
+    if (!title || !amount || !category) return alert("Fill all fields");
+
+    try {
+      await axios.post("http://localhost:5000/api/expenses", {
+        title,
+        amount: Number(amount),
+        category,
+        date: date || new Date()
+      });
+
+      setTitle("");
+      setAmount("");
+      setCategory("");
+      setDate("");
+      fetchExpenses();
+      fetchSummary();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const deleteExpense = async (id) => {
     if (!window.confirm("Are you sure you want to delete this expense?")) return;
     try {
-      await fetch(`http://localhost:5000/api/expenses/${id}`, {
-        method: "DELETE",
-      });
+      await axios.delete(`http://localhost:5000/api/expenses/${id}`);
       fetchExpenses();
+      fetchSummary();
     } catch (err) {
-      console.error("Error deleting expense:", err);
+      console.error(err);
     }
   };
 
-  // Calculate summary
-  const totalSpent = expenses.reduce((acc, exp) => acc + Number(exp.amount), 0);
-  const categorySummary = expenses.reduce((acc, exp) => {
-    acc[exp.category] = (acc[exp.category] || 0) + Number(exp.amount);
-    return acc;
-  }, {});
+  const totalExpense = summary.reduce((acc, s) => acc + s.total, 0);
 
   return (
     <div className="container">
       <h1>💰 Expense Tracker</h1>
 
       {/* Add Expense Form */}
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={addExpense}>
         <input
           type="text"
           placeholder="Title"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-          required
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
         />
         <input
           type="number"
           placeholder="Amount"
-          value={form.amount}
-          onChange={(e) => setForm({ ...form, amount: e.target.value })}
-          required
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
         />
         <input
           type="text"
           placeholder="Category"
-          value={form.category}
-          onChange={(e) => setForm({ ...form, category: e.target.value })}
-          required
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
         />
         <input
           type="date"
-          value={form.date}
-          onChange={(e) => setForm({ ...form, date: e.target.value })}
-          required
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
         />
         <button type="submit">➕ Add Expense</button>
       </form>
 
       {/* Expenses Table */}
+      <h2>📋 Expenses</h2>
       <table>
         <thead>
           <tr>
             <th>Title</th>
-            <th>Amount</th>
+            <th>Amount (₹)</th>
             <th>Category</th>
             <th>Date</th>
             <th>Action</th>
@@ -116,11 +121,8 @@ function App() {
               <td>{exp.category}</td>
               <td>{new Date(exp.date).toLocaleDateString()}</td>
               <td>
-                <button
-                  className="delete-btn"
-                  onClick={() => deleteExpense(exp._id)}
-                >
-                  🗑 Delete
+                <button className="delete-btn" onClick={() => deleteExpense(exp._id)}>
+                  Delete
                 </button>
               </td>
             </tr>
@@ -130,16 +132,19 @@ function App() {
 
       {/* Summary Section */}
       <div className="summary">
-        <div className="summary-card">
-          <h3>Total Spent</h3>
-          <p>₹{totalSpent}</p>
-        </div>
-        {Object.entries(categorySummary).map(([cat, amt]) => (
-          <div key={cat} className="summary-card">
-            <h3>{cat}</h3>
-            <p>₹{amt}</p>
-          </div>
-        ))}
+        <h2>📊 Summary</h2>
+        <ul>
+          {summary.length > 0 ? (
+            summary.map((s) => (
+              <li key={s._id}>
+                {s._id}: ₹{s.total}
+              </li>
+            ))
+          ) : (
+            <p>No expenses yet</p>
+          )}
+        </ul>
+        <p className="grand-total">Total: ₹{totalExpense}</p>
       </div>
     </div>
   );
